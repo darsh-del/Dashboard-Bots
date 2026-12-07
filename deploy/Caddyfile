@@ -1,0 +1,14 @@
+# Caddy reads the domain from the DASHBOARD_DOMAIN env var, e.g. DASHBOARD_DOMAIN=dashboard.okghumo.com
+# DNS for that domain must already point at this server's Elastic IP, or certificate issuance fails.
+{$DASHBOARD_DOMAIN} {
+	# API routes -> FastAPI. Anything not listed here (incl. /docs, /openapi.json) is NOT exposed.
+	@api path /health /api/* /assets/* /
+	handle @api {
+		reverse_proxy localhost:8000
+	}
+
+	# everything else: nothing to serve (/ and /assets are the dashboard SPA, served by FastAPI)
+	handle {
+		respond "Not found" 404
+	}
+}

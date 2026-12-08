@@ -8,6 +8,7 @@ GITHUB_PUSH_INSTRUCTIONS.md
 .env
 .env.*
 !.env.example
+*credentials*.csv
 
 # Dependencies / builds
 node_modules/

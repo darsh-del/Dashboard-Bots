@@ -1,0 +1,18 @@
+{
+  "0": "esc",
+  "1": "test_dashboard.py",
+  "2": "data.py",
+  "3": "golden_tests.py",
+  "4": "bucky_routes.py",
+  "5": "users.py",
+  "6": "logs.py",
+  "7": "dashboard.py",
+  "8": "Deploy webhook — what to send from the chatbot's CI/CD",
+  "9": "Server access & deployment — Dashboard-Bots on EC2",
+  "10": "package.json",
+  "11": "CLAUDE.md — Agent Console (Dashboard-Bots)",
+  "12": "Graphify — codebase knowledge graph",
+  "13": "app/__init__.py",
+  "14": "vite.config.js",
+  "15": "tests/__init__.py"
+}

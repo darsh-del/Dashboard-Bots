@@ -18,7 +18,7 @@ Graphify lives on the external drive, not on `PATH`:
 
 ## Refresh after code changes (no LLM, no API cost)
 ```bash
-cd "/Volumes/ExternalSSD/Codebase/Dashboard"
+cd "/Volumes/ExternalSSD/Codebase/Dashboard-Bots"
 /Volumes/ExternalSSD/tools/bin/graphify update .
 rm -rf graphify && mv graphify-out graphify
 ```

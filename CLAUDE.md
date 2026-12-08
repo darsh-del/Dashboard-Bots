@@ -12,6 +12,21 @@ webhook, no scheduler), its own `app/db.py` (dashboard tables only: `users`, `go
 `golden_test_runs`, `golden_test_results`, `deployments`), and a tiny `app/anthropic_client.py` replacing the
 one function (`get_client`) the Ask assistant needed from the chatbot's `app/assistant.py`.
 
+## Graphify: run it EVERY time you change code
+After any code/doc change, before finishing (full steps in `GRAPHIFY.md`):
+```bash
+cd /Volumes/ExternalSSD/Codebase/Dashboard-Bots
+/Volumes/ExternalSSD/tools/bin/graphify update . && rm -rf graphify && mv graphify-out graphify
+```
+Read `graphify/GRAPH_REPORT.md` first when exploring. Never hand-edit `graphify/`; never commit `graphify-out/`.
+
+## Deployment & server access
+Live at **https://aidashboard.bucketlistt.com/**, on an EC2 instance in AWS account **`208214699015`**
+(`ap-south-1`). Full SSH command, instance/Elastic IP details, where secrets live on the server, how the
+self-hosted-runner CI/CD pipeline works, and manual redeploy/debug commands: **`SERVER_INSTRUCTIONS.md`** — read
+it before touching the server or infra, in any session. **Never use any AWS account other than `208214699015`
+for this project's infrastructure.**
+
 ## What we are building
 - Pages (sidebar): Home (ask box + suggestions), Agents (My agents / Knowledge / Activity), Inbox, Campaigns, Templates, Results, Settings (people).
 - **Deliberately NOT built yet** (don't add unless asked): Customers, Automations, Ads, Connections, Developers.

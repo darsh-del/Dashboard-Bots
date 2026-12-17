@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 
 from app import bucky, data, logs
 from app.db import run
-from app.users import require
+from app.users import require, require_super
 
 log = logging.getLogger("golden_tests")
 router = APIRouter(prefix="/api")
@@ -155,7 +155,7 @@ def api_delete(aid: str, tid: int, _=Depends(require("tests.manage"))):
 
 
 @router.get("/agents/{aid}/deployment")
-def api_deployment(aid: str, _=Depends(require("agents.view"))):
+def api_deployment(aid: str, _=Depends(require_super)):
     return latest_deployment(aid)
 
 

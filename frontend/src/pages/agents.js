@@ -1,5 +1,5 @@
 // Agents: the list, and one page per agent with tabs. To add a tab, add one entry to TABS and one function.
-import { $, esc, can, api, pill, inr, rangeBar, notice, errNotice, ago, drawer } from '../lib.js'
+import { $, esc, can, api, pill, inr, rangeBar, notice, errNotice, ago, drawer, S } from '../lib.js'
 
 export async function pAgents(el, _route, days = 7) {
   const [s, agents] = await Promise.all([api(`/stats?days=${days}`), api('/agents')])
@@ -20,10 +20,11 @@ export async function pAgent(el, route) {
   const [, id, tab = 'overview'] = route.split('/')
   let d
   try { d = await api('/agents/' + encodeURIComponent(id)) } catch (e) { el.innerHTML = errNotice(e); return }
-  const cur = TABS.find((t) => t[0] === tab) || TABS[0]
+  const visible = TABS.filter(([k]) => k !== 'versions' || S.me.is_super)  // Versions: super admins only
+  const cur = visible.find((t) => t[0] === tab) || visible[0]
   const live = d.status === 'live'
   el.innerHTML = `<div class="row" style="margin-bottom:6px"><span class="av" style="width:44px;height:44px">${d.kind === 'voice' ? '☎' : '✦'}</span><div><b style="font-size:20px">${esc(d.name)}</b><div class="row">${pill(d.status, live ? 'Live' : d.status === 'building' ? 'In build' : d.status)}<span class="pill">${esc(d.company)}</span></div></div></div>
-    <nav class="tabs">${TABS.map(([k, l]) => `<a href="#/agents/${esc(id)}/${k}" class="${k === cur[0] ? 'on' : ''}">${l}</a>`).join('')}</nav><div id="tab" style="margin-top:20px"><p class="mute">Loading…</p></div>`
+    <nav class="tabs">${visible.map(([k, l]) => `<a href="#/agents/${esc(id)}/${k}" class="${k === cur[0] ? 'on' : ''}">${l}</a>`).join('')}</nav><div id="tab" style="margin-top:20px"><p class="mute">Loading…</p></div>`
   try { await cur[2]($('#tab'), d, id) } catch (e) { $('#tab').innerHTML = errNotice(e) }
 }
 
@@ -138,12 +139,12 @@ async function tTest(el, d, id) {
 }
 
 async function tVersions(el, d, id) {
+  if (!S.me.is_super) { el.innerHTML = notice('Super admins only', 'Deployment and prompt version history is visible to super admins only.'); return }
   const dep = await api(`/agents/${encodeURIComponent(id)}/deployment`)
   const depCard = card('Deployed code', dep
     ? `<div class="row between"><span>${dep.branch ? `<span class="pill">${esc(dep.branch)}</span> ` : ''}<b>v${esc(dep.version)}</b>${dep.commit_sha ? ` · ${esc(dep.commit_sha.slice(0, 12))}` : ''} · ${ago(dep.created_at)}</span></div>${dep.notes ? `<div class="mute" style="margin-top:4px">${esc(dep.notes)}</div>` : ''}`
     : '<span class="mute">No deploy has reported in yet. See DEPLOY_WEBHOOK.md for the chatbot developer.</span>')
   if (id !== 'bucky') { el.innerHTML = depCard; return }
-  if (!can('feedback.view')) { el.innerHTML = depCard + notice('Admins only', 'Prompt version history is visible to admins.'); return }
   const prompts = await api('/agents/bucky/versions')
   el.innerHTML = `${depCard}<div class="row between" style="margin:18px 0 12px"><p class="mute" style="margin:0">Every approved change keeps the previous version so it can be undone.</p><div class="row"><a class="btn ghost" href="#/offers">Offer history</a><a class="btn" href="#/bucky-feedback">Roll back a prompt</a></div></div>
     ${prompts.map((p) => card(p.name, `<div class="row between"><span>Live: ${p.live ? `v${esc(p.live.version)} · ${esc(p.live.source)} · ${esc(p.live.updated_by || '')} · ${ago(p.live.updated_at)}` : '—'}</span><span class="mute">${(p.history || []).length} earlier</span></div>${(p.history || []).map((h) => `<div class="mute" style="padding:4px 0">v${esc(h.version)} · ${esc(h.updated_by || '')} · ${h.days_left ?? '?'} days left</div>`).join('')}`)).join('')}`

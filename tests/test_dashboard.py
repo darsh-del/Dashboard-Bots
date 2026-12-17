@@ -306,6 +306,20 @@ def test_agent_detail_and_user_role_limits(bk):
     assert u.post("/api/agents/bucky/test", json={"thread": "a" * 8, "messages": [{"role": "user", "content": "x"}]}).status_code == 403
 
 
+def test_versions_tab_is_super_admin_only(bk):
+    """Deployment history (Versions tab) is hidden from plain `admin` too, not just `user` — super admins only."""
+    c = _admin()
+    assert c.get("/api/agents/bucky/deployment").status_code == 200  # boss is a super admin
+    make_user(c, role="admin", name="plainadmin")
+    pa, _ = login("plainadmin", "long-enough-pw")
+    assert pa.get("/api/agents/bucky/deployment").status_code == 403
+    assert pa.get("/api/agents/bucky/versions").status_code == 403
+    make_user(c, role="user", name="plainuser")
+    pu, _ = login("plainuser", "long-enough-pw")
+    assert pu.get("/api/agents/bucky/deployment").status_code == 403
+    assert pu.get("/api/agents/bucky/versions").status_code == 403
+
+
 def test_offer_uses_admin_key_and_server_side_actor(bk):
     c = _admin()
     assert c.get("/api/offers").json()[0]["id"] == "o1"

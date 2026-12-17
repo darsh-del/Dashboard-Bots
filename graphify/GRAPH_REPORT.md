@@ -1,16 +1,16 @@
-# Graph Report - Dashboard-Bots  (2026-12-08)
+# Graph Report - Dashboard-Bots  (2026-12-17)
 
 ## Corpus Check
-- 28 files · ~22,000 words
+- 28 files · ~22,108 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 336 nodes · 752 edges · 16 communities
+- 338 nodes · 758 edges · 16 communities
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 26 edges (avg confidence: 0.55)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `06ebfd4a`
+- Built from commit: `3b94629c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -33,13 +33,13 @@
 1. `esc()` - 37 edges
 2. `api()` - 26 edges
 3. `run()` - 24 edges
-4. `call()` - 20 edges
-5. `login()` - 20 edges
+4. `login()` - 21 edges
+5. `call()` - 20 edges
 6. `pill()` - 19 edges
 7. `api_deploy_webhook()` - 14 edges
 8. `notice()` - 14 edges
-9. `can()` - 13 edges
-10. `pFeedback()` - 13 edges
+9. `pFeedback()` - 13 edges
+10. `_admin()` - 13 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `fake_ai()` --indirect_call--> `get_client()`  [INFERRED]
@@ -64,7 +64,7 @@ Nodes (52): ago(), api(), can(), drawer(), errNotice(), esc(), inr(), md() (+44 
 
 ### Community 1 - "test_dashboard.py"
 Cohesion: 0.09
-Nodes (43): _admin(), bk(), client(), fake_ai(), fake_bucky(), FakeAnthropic, login(), make_user() (+35 more)
+Nodes (45): _admin(), bk(), client(), fake_ai(), fake_bucky(), FakeAnthropic, login(), make_user() (+37 more)
 
 ### Community 2 - "data.py"
 Cohesion: 0.09
@@ -111,7 +111,7 @@ Cohesion: 0.29
 Nodes (6): Contents, Graphify — codebase knowledge graph, Notes, Query the graph, Refresh after code changes (no LLM, no API cost), Tool location
 
 ## Knowledge Gaps
-- **41 isolated node(s):** `name`, `private`, `type`, `dev`, `build` (+36 more)
+- **42 isolated node(s):** `name`, `private`, `type`, `dev`, `build` (+37 more)
   These have ≤1 connection - possible missing edges or undocumented components.
 
 ## Suggested Questions
@@ -124,10 +124,10 @@ _Questions this graph is uniquely positioned to answer:_
 - **Why does `event()` connect `users.py` to `data.py`, `golden_tests.py`, `bucky_routes.py`, `logs.py`?**
   _High betweenness centrality (0.025) - this node is a cross-community bridge._
 - **What connects `name`, `private`, `type` to the rest of the system?**
-  _41 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _42 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `esc` be split into smaller, more focused modules?**
-  _Cohesion score 0.13721804511278196 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.13659147869674185 - nodes in this community are weakly interconnected._
 - **Should `test_dashboard.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.08985507246376812 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08687943262411348 - nodes in this community are weakly interconnected._
 - **Should `data.py` be split into smaller, more focused modules?**
   _Cohesion score 0.08708708708708708 - nodes in this community are weakly interconnected._

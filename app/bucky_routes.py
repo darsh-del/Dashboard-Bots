@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app import bucky, data
-from app.users import require
+from app.users import require, require_super
 
 router = APIRouter(prefix="/api")
 
@@ -53,7 +53,7 @@ def agent_detail(aid: str, _=Depends(require("agents.view"))):
 
 
 @router.get("/agents/{aid}/versions")
-def agent_versions(aid: str, _=Depends(require("feedback.view"))):
+def agent_versions(aid: str, _=Depends(require_super)):
     if aid != "bucky":
         return []
     return bucky.call("GET", "/api/admin/prompts", "admin").get("prompts", [])

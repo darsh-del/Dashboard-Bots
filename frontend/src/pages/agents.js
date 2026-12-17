@@ -140,12 +140,18 @@ async function tTest(el, d, id) {
 
 async function tVersions(el, d, id) {
   if (!S.me.is_super) { el.innerHTML = notice('Super admins only', 'Deployment and prompt version history is visible to super admins only.'); return }
-  const dep = await api(`/agents/${encodeURIComponent(id)}/deployment`)
+  const runnable = id === 'bucky'  // only Bucky has a live chat API wired up to run golden tests against (app/golden_tests.py RUNNABLE)
+  const [dep, latest] = await Promise.all([api(`/agents/${encodeURIComponent(id)}/deployment`), runnable ? api(`/agents/${id}/tests/runs/latest`) : null])
   const depCard = card('Deployed code', dep
     ? `<div class="row between"><span>${dep.branch ? `<span class="pill">${esc(dep.branch)}</span> ` : ''}<b>v${esc(dep.version)}</b>${dep.commit_sha ? ` · ${esc(dep.commit_sha.slice(0, 12))}` : ''} · ${ago(dep.created_at)}</span></div>${dep.notes ? `<div class="mute" style="margin-top:4px">${esc(dep.notes)}</div>` : ''}`
     : '<span class="mute">No deploy has reported in yet. See DEPLOY_WEBHOOK.md for the chatbot developer.</span>')
-  if (id !== 'bucky') { el.innerHTML = depCard; return }
+  const canRun = runnable && can('tests.manage')
+  const testCard = !runnable ? '' : card('Golden tests',
+    `<div class="row between"><span>${latest.id ? `${latest.ok}/${latest.total} answered without error · last run ${ago(latest.created_at)} · ${esc(latest.trigger)}` : 'No run yet'}</span>
+      <div class="row">${canRun ? '<button class="btn ghost" id="rerun">Run golden tests now</button>' : ''}<a class="btn ghost" href="#/agents/${esc(id)}/tests">Open golden test cases</a></div></div>`)
+  if (id !== 'bucky') { el.innerHTML = depCard + testCard; return }
   const prompts = await api('/agents/bucky/versions')
-  el.innerHTML = `${depCard}<div class="row between" style="margin:18px 0 12px"><p class="mute" style="margin:0">Every approved change keeps the previous version so it can be undone.</p><div class="row"><a class="btn ghost" href="#/offers">Offer history</a><a class="btn" href="#/bucky-feedback">Roll back a prompt</a></div></div>
+  el.innerHTML = `${depCard}${testCard}<div class="row between" style="margin:18px 0 12px"><p class="mute" style="margin:0">Every approved change keeps the previous version so it can be undone.</p><div class="row"><a class="btn ghost" href="#/offers">Offer history</a><a class="btn" href="#/bucky-feedback">Roll back a prompt</a></div></div>
     ${prompts.map((p) => card(p.name, `<div class="row between"><span>Live: ${p.live ? `v${esc(p.live.version)} · ${esc(p.live.source)} · ${esc(p.live.updated_by || '')} · ${ago(p.live.updated_at)}` : '—'}</span><span class="mute">${(p.history || []).length} earlier</span></div>${(p.history || []).map((h) => `<div class="mute" style="padding:4px 0">v${esc(h.version)} · ${esc(h.updated_by || '')} · ${h.days_left ?? '?'} days left</div>`).join('')}`)).join('')}`
+  if (canRun) $('#rerun').onclick = async () => { $('#rerun').disabled = true; try { await api(`/agents/${id}/tests/run`, { method: 'POST' }) } catch (e) { alert(e.message) } tVersions(el, d, id) }
 }

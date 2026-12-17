@@ -434,6 +434,17 @@ def test_deploy_webhook_needs_secret_and_records_version(bk, monkeypatch):
     assert c.get("/api/agents/okghumo/deployment").json() is None
     r2 = c.post("/api/webhooks/deploy/okghumo", json={"version": "0.9.0"}, headers={"X-Webhook-Secret": "s3cret"})
     assert r2.status_code == 202 and r2.json()["golden_tests"] is None
+    # latest_run carries pass counts (answered without error, not a correctness judgement) for the Versions tab
+    latest = c.get("/api/agents/bucky/tests/runs/latest").json()
+    assert latest["ok"] == 1 and latest["total"] == 1
+    # the audit log merges deployments + test runs across every agent, super-admin only
+    make_user(c, role="admin", name="plainadmin2")
+    pa, _ = login("plainadmin2", "long-enough-pw")
+    assert pa.get("/api/audit").status_code == 403
+    events = c.get("/api/audit").json()
+    assert {"bucky", "okghumo"} <= {e["agent_id"] for e in events if e["kind"] == "deploy"}
+    assert any(e["kind"] == "test_run" and e["agent_id"] == "bucky" and e["ok"] == 1 and e["total"] == 1 for e in events)
+    assert events == sorted(events, key=lambda e: e["created_at"], reverse=True)  # newest first
 
 
 def test_deploy_webhook_is_idempotent_and_takes_a_branch(bk, monkeypatch):

@@ -8,22 +8,25 @@ const app = $('#app')
 S.onSignedOut = () => render()
 
 // route -> [label, permission, renderer]. Nav is built from this, so hidden-by-role == not routable.
+// 'audit' uses permission `null` on purpose: like people management, it's gated on S.me.is_super directly,
+// not a PERMS entry (an `admin` role has every PERMS entry, so it could never be super-admin-exclusive that way).
 const ROUTES = {
   home: ['Home', 'home.view', pHome], 'agents': ['My agents', 'agents.view', pAgents], offers: ['Offers', 'offers.view', pOffers], 'bucky-feedback': ['Bucky feedback', 'feedback.view', pFeedback], 'agents/knowledge': ['Knowledge', 'knowledge.view', pKnowledge],
   'agents/activity': ['Activity', 'activity.view', pActivity], inbox: ['Inbox', 'inbox.view', pInbox], campaigns: ['Campaigns', 'campaigns.view', pCampaigns],
-  templates: ['Templates', 'templates.view', pTemplates], results: ['Results', 'results.view', pResults], settings: ['Settings', 'settings.view', pSettings],
+  templates: ['Templates', 'templates.view', pTemplates], results: ['Results', 'results.view', pResults], settings: ['Settings', 'settings.view', pSettings], audit: ['Audit', null, pAudit],
 }
-const I = { home: '▦', agents: '◉', inbox: '▢', campaigns: '◁', offers: '％', 'bucky-feedback': '⚑', templates: '✦', results: '▥', settings: '⚙' }
+const I = { home: '▦', agents: '◉', inbox: '▢', campaigns: '◁', offers: '％', 'bucky-feedback': '⚑', templates: '✦', results: '▥', settings: '⚙', audit: '☰' }
+const visible = (r) => r === 'audit' ? S.me.is_super : can(ROUTES[r][1])
 
 function shell(route, body) {
-  const nav = (r, label, icon = '') => can(ROUTES[r][1]) ? `<a href="#/${r}" class="${route === r ? 'on' : ''}">${icon && `<span>${icon}</span>`}${label}</a>` : ''
+  const nav = (r, label, icon = '') => visible(r) ? `<a href="#/${r}" class="${route === r ? 'on' : ''}">${icon && `<span>${icon}</span>`}${label}</a>` : ''
   const subs = ['agents', 'agents/knowledge', 'agents/activity'].map((r) => nav(r, ROUTES[r][0])).join('')
   app.innerHTML = `<div class="shell"><aside class="side">
     <div class="brand"><span class="logo">A</span>Agent Console</div>
     <button class="ask" id="askbtn">✧ &nbsp;Ask assistant</button>
     <nav class="nav">${nav('home', 'Home', I.home)}${can('agents.view') ? `<a href="#/agents" class="${route.startsWith('agents') ? 'on' : ''}"><span>${I.agents}</span>Agents</a><div class="sub">${subs}</div>` : ''}
       ${nav('inbox', 'Inbox', I.inbox)}${nav('campaigns', 'Campaigns', I.campaigns)}${nav('offers', 'Offers', I.offers)}${nav('bucky-feedback', 'Bucky feedback', I['bucky-feedback'])}${nav('templates', 'Templates', I.templates)}${nav('results', 'Results', I.results)}</nav>
-    <div class="grow"></div><nav class="nav">${nav('settings', 'Settings', I.settings)}</nav>
+    <div class="grow"></div><nav class="nav">${nav('audit', 'Audit', I.audit)}${nav('settings', 'Settings', I.settings)}</nav>
     <div class="who" id="who"><span class="av">${esc((S.me.name || S.me.username).slice(0, 2).toUpperCase())}</span><div><b>${esc(S.me.name || S.me.username)}</b><small>${esc(S.me.is_super ? 'super admin' : S.me.role)}</small></div></div></aside>
     <div class="main"><div class="top"><h1>${route.startsWith('agents') && route !== 'agents' ? `<span class="crumb">Agents / </span>` : ''}${esc(ROUTES[route][0])}</h1>
       <button class="icon" id="theme" title="Theme">◐</button><button class="btn ghost" id="out">Sign out</button></div>
@@ -39,7 +42,7 @@ async function render() {
   if (!S.me) return loginPage()
   let route = location.hash.replace(/^#\//, '') || 'home'
   const detail = !ROUTES[route] && /^agents\/[\w.-]+(\/\w+)?$/.test(route) && can('agents.view')
-  if (!detail && (!ROUTES[route] || !can(ROUTES[route][1]))) route = 'home'
+  if (!detail && (!ROUTES[route] || !visible(route))) route = 'home'
   shell(detail ? 'agents' : route, '<p class="mute">Loading…</p>')
   try { await (detail ? pAgent($('#page'), route) : ROUTES[route][2]($('#page'))) } catch (e) { $('#page').innerHTML = `<p class="err">${esc(e.message)}</p>` }
 }
@@ -147,6 +150,14 @@ async function pSettings(el) {
     if (sid) { await api('/users/' + sid, { method: 'PATCH', body: { is_super: e.target.dataset.is !== 'true' } }).catch((x) => alert(x.message)); pSettings(el) }
   }
   $('#nu').onsubmit = async (e) => { e.preventDefault(); try { await api('/users', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); pSettings(el) } catch (x) { $('#ne').textContent = x.message } }
+}
+
+async function pAudit(el) {
+  const rows = await api('/audit')
+  el.innerHTML = `<p class="mute">Every recorded deploy and golden-test run, across all agents, newest first.</p>
+    ${table(['When', 'Agent', 'Event', 'Details'], rows.map((r) => `<tr><td>${ago(r.created_at)}</td><td>${esc(r.agent_id)}</td><td>${r.kind === 'deploy' ? 'Deploy' : 'Test run'}</td>
+      <td>${r.kind === 'deploy' ? `${r.branch ? esc(r.branch) + ' · ' : ''}v${esc(r.version)}${r.commit_sha ? ' · ' + esc(r.commit_sha.slice(0, 12)) : ''}${r.notes ? ' · ' + esc(r.notes) : ''}`
+        : `${r.ok}/${r.total} answered without error · ${esc(r.trigger)}`}</td></tr>`).join(''))}`
 }
 
 

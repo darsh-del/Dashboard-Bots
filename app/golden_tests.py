@@ -77,6 +77,19 @@ def delete_test(aid: str, tid: int) -> None:
     run("DELETE FROM golden_tests WHERE id=?", (tid,))
 
 
+def audit_log(limit: int = 100) -> list[dict]:
+    """Cross-agent activity feed for super admins: every recorded deployment + every golden-test run, newest
+    first. Both tables already exist and are written by code already in production (the deploy webhook and
+    "Run now"); this just merges and sorts what's already there -- no new writes, no schema change."""
+    deploys = [dict(r) | {"kind": "deploy"} for r in run(
+        "SELECT agent_id, version, branch, commit_sha, notes, created_at FROM deployments ORDER BY id DESC LIMIT ?", (limit,))]
+    for r in run("SELECT agent_id, trigger, created_at, id FROM golden_test_runs ORDER BY id DESC LIMIT ?", (limit,)):
+        counts = run("SELECT COUNT(*) AS total, SUM(CASE WHEN error IS NULL THEN 1 ELSE 0 END) AS ok FROM golden_test_results WHERE run_id=?", (r["id"],))[0]
+        deploys.append({"kind": "test_run", "agent_id": r["agent_id"], "trigger": r["trigger"], "created_at": r["created_at"],
+                         "ok": counts["ok"] or 0, "total": counts["total"] or 0})
+    return sorted(deploys, key=lambda x: x["created_at"], reverse=True)[:limit]
+
+
 def latest_deployment(aid: str) -> dict | None:
     _agent(aid)
     rows = run("SELECT * FROM deployments WHERE agent_id=? ORDER BY id DESC LIMIT 1", (aid,))
@@ -94,6 +107,8 @@ def latest_run(aid: str) -> dict | None:
         prev_answers = {x["test_id"]: x["answer"] for x in run("SELECT test_id, answer FROM golden_test_results WHERE run_id=?", (runs[1]["id"],))}
     r["results"] = [dict(x) | {"previous_answer": prev_answers.get(x["test_id"])}
                      for x in run("SELECT * FROM golden_test_results WHERE run_id=? ORDER BY id", (r["id"],))]
+    r["ok"] = sum(1 for x in r["results"] if not x["error"])  # answered without error (not a judgement of correctness vs `expected`)
+    r["total"] = len(r["results"])
     return r
 
 
@@ -157,6 +172,11 @@ def api_delete(aid: str, tid: int, _=Depends(require("tests.manage"))):
 @router.get("/agents/{aid}/deployment")
 def api_deployment(aid: str, _=Depends(require_super)):
     return latest_deployment(aid)
+
+
+@router.get("/audit")
+def api_audit(_=Depends(require_super)):
+    return audit_log()
 
 
 @router.get("/agents/{aid}/tests/runs/latest")

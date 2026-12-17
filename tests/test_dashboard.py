@@ -50,6 +50,28 @@ def bk(monkeypatch):
     monkeypatch.setenv("BUCKY_DASHBOARD_API_KEY", "dash-k")
     monkeypatch.setenv("BUCKY_ADMIN_API_KEY", "admin-k")
     monkeypatch.setenv("BUCKY_CHAT_API_KEY", "chat-k")
+    monkeypatch.delenv("OKGHUMO_API_URL", raising=False)  # off unless the `ok` fixture is also used
+
+
+from app import okghumo  # noqa: E402
+
+
+def fake_okghumo(req: httpx.Request) -> httpx.Response:
+    CALLS.append((req.method, req.url.path, req.headers.get("authorization", "")))
+    if req.url.path == "/admin/session-summaries":
+        return httpx.Response(200, json={"summaries": [
+            {"session_id": "okg-1", "ended_at": "2099-01-01T00:00:00Z", "message_count": 4, "summary": "Asked for sales report",
+             "outcome": "answered", "sentiment": "positive", "requires_followup": False, "had_unanswered_question": False,
+             "handoff_reason": "none", "topics": ["sales"], "questions_asked": ["Sales last week?"], "user_info": {"name": "Ravi"}}]})
+    return httpx.Response(404, json={"detail": "not found"})
+
+
+@pytest.fixture
+def ok(monkeypatch):
+    monkeypatch.setattr(okghumo, "_transport", httpx.MockTransport(fake_okghumo))
+    monkeypatch.setattr(okghumo, "_cache", {})
+    monkeypatch.setenv("OKGHUMO_API_URL", "http://okghumo.test")
+    monkeypatch.setenv("OKGHUMO_DASHBOARD_API_KEY", "okg-dash-k")
 
 
 @pytest.fixture(autouse=True)
@@ -184,9 +206,10 @@ def test_password_not_stored_plain():
 
 def test_bucky_not_configured_is_503_not_a_crash(monkeypatch):
     monkeypatch.delenv("BUCKY_API_URL", raising=False)
+    monkeypatch.delenv("OKGHUMO_API_URL", raising=False)
     admin, _ = login()
-    assert admin.get("/api/conversations").status_code == 503
-    assert admin.get("/api/stats").json()["note"].startswith("Bucky is not connected")  # home still renders
+    assert admin.get("/api/conversations").json() == []  # neither source configured -> empty, not a crash
+    assert "Bucky is not connected" in admin.get("/api/stats").json()["note"]  # home still renders
 
 
 
@@ -208,6 +231,27 @@ def test_summaries_drive_inbox_results_and_mask_phone(bk):
     r = admin.get("/api/results?days=90").json()
     assert r["outcomes"] == {"answered": 1, "handed_off": 1} and r["unanswered_pct"] == 50 and r["csat"] is None
     assert admin.get("/api/stats?days=90").json()["handoffs"] == 1
+
+
+def test_okghumo_unconfigured_degrades_gracefully_when_only_bucky_is_up(bk):
+    admin, _ = login()
+    inbox = admin.get("/api/conversations").json()
+    assert {c["agent_id"] for c in inbox} == {"bucky"}  # okghumo contributes nothing but doesn't 503 the whole page
+    stats = admin.get("/api/stats").json()
+    assert stats["conversations"] == 2 and "Okghumo is not connected" in stats["note"]  # bucky's rows still count; the gap is surfaced, not hidden
+
+
+def test_okghumo_summaries_merge_into_inbox_results_and_activity(bk, ok):
+    admin, _ = login()
+    inbox = admin.get("/api/conversations").json()
+    assert {c["agent_id"] for c in inbox} == {"bucky", "okghumo"}
+    okg = next(c for c in inbox if c["agent_id"] == "okghumo")
+    assert okg["agent"] == "Okghumo Vendor Assistant" and okg["customer"] == "Ravi"
+    assert any(call[1] == "/admin/session-summaries" and call[2] == "Bearer okg-dash-k" for call in CALLS)
+    r = admin.get("/api/results?days=90").json()
+    assert r["by_agent"]["Okghumo Vendor Assistant"] == 1 and r["by_agent"]["Bucky"] == 2
+    acts = admin.get("/api/activity").json()
+    assert any(a["actor"] == "Okghumo Vendor Assistant" for a in acts)
 
 
 # ---- Ask assistant (Anthropic is faked; no network) ----

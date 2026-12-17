@@ -49,10 +49,10 @@ class AskIn(BaseModel):
 def snapshot() -> str:
     """Aggregates only. Rebuilt per question (summaries are cached 60 s in app/bucky.py)."""
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    s = data.stats(30)
+    s = data.stats(30, agent="bucky")  # scoped to Bucky only (see module docstring); Okghumo being unconfigured shouldn't blank this out
     if s["note"]:
         return f"LIVE SNAPSHOT (as of {now}): Bucky analytics are UNAVAILABLE right now ({s['note']}). Do not quote any numbers."
-    r = data.results(30)
+    r = data.results(30, agent="bucky")
     topics = Counter(t.strip().lower() for x in data.bucky.summaries(30) for t in x.get("topics", []) if isinstance(t, str))
     lines = [f"LIVE SNAPSHOT of Bucky, last 30 days (as of {now}). Source: Bucky session summaries (chats that have gone idle).",
              f"- Chats summarised: {s['conversations']}; passed to a person: {s['handoffs']}; handled without a person: {s['handled_pct']}%",

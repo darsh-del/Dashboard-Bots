@@ -1,16 +1,16 @@
 # Graph Report - Dashboard-Bots  (2026-12-17)
 
 ## Corpus Check
-- 29 files · ~24,513 words
+- 30 files · ~25,241 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 357 nodes · 789 edges · 17 communities
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 27 edges (avg confidence: 0.54)
+- 368 nodes · 809 edges · 17 communities
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 28 edges (avg confidence: 0.54)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1e4032ab`
+- Built from commit: `da300ca8`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -18,11 +18,11 @@
 - esc
 - test_dashboard.py
 - golden_tests.py
-- data.py
 - bucky_routes.py
+- dashboard.py
 - users.py
 - logs.py
-- dashboard.py
+- data.py
 - Connecting the Okghumo Vendor Assistant to the Agent Console dashboard
 - Deploy webhook — what to send from the chatbot's CI/CD
 - Server access & deployment — Dashboard-Bots on EC2
@@ -34,7 +34,7 @@
 1. `esc()` - 38 edges
 2. `api()` - 27 edges
 3. `run()` - 25 edges
-4. `login()` - 22 edges
+4. `login()` - 24 edges
 5. `call()` - 20 edges
 6. `pill()` - 19 edges
 7. `api_deploy_webhook()` - 14 edges
@@ -64,20 +64,20 @@ Cohesion: 0.13
 Nodes (54): ago(), api(), can(), drawer(), errNotice(), esc(), inr(), md() (+46 more)
 
 ### Community 1 - "test_dashboard.py"
-Cohesion: 0.09
-Nodes (45): _admin(), bk(), client(), fake_ai(), fake_bucky(), FakeAnthropic, login(), make_user() (+37 more)
+Cohesion: 0.08
+Nodes (49): _admin(), bk(), client(), fake_ai(), fake_bucky(), fake_okghumo(), FakeAnthropic, login() (+41 more)
 
 ### Community 2 - "golden_tests.py"
 Cohesion: 0.11
 Nodes (38): connect(), This app's OWN sqlite DB: dashboard logins, golden test cases/runs/results,…, run(), _agent(), api_audit(), api_create(), api_delete(), api_deploy_webhook() (+30 more)
 
-### Community 3 - "data.py"
-Cohesion: 0.09
-Nodes (32): get_client(), Anthropic, Thin Anthropic client factory, used as a FastAPI dependency so tests can…, ask(), AskIn, Msg, Anthropic, BaseModel (+24 more)
+### Community 3 - "bucky_routes.py"
+Cohesion: 0.14
+Nodes (33): call(), configured(), _detail(), Server-side client for the Bucky chatbot (Bucketlistt's WhatsApp bot). Browser…, key = 'dashboard' | 'admin' | 'chat' | None (public, e.g. /api/health).…, Session summaries ended in the last `days` days. Cached 60 s (Bucky loads its…, ActiveIn, add_offer() (+25 more)
 
-### Community 4 - "bucky_routes.py"
-Cohesion: 0.15
-Nodes (31): call(), configured(), _detail(), Server-side client for the Bucky chatbot (Bucketlistt's WhatsApp bot). Browser…, key = 'dashboard' | 'admin' | 'chat' | None (public, e.g. /api/health).…, ActiveIn, add_offer(), agent_detail() (+23 more)
+### Community 4 - "dashboard.py"
+Cohesion: 0.09
+Nodes (30): get_client(), Anthropic, Thin Anthropic client factory, used as a FastAPI dependency so tests can…, ask(), AskIn, Msg, Anthropic, BaseModel (+22 more)
 
 ### Community 5 - "users.py"
 Cohesion: 0.11
@@ -87,9 +87,9 @@ Nodes (31): event(), perms_for(), Dashboard RBAC (people who log into the consol
 Cohesion: 0.10
 Nodes (22): esc(), kv(), mask_id(), mask_phone(), Logging for the whole app: structured `event=name key=value` lines, safe…, Make any string single-line and printable: CR/LF/TAB and other control…, Vendor / session / task owner ids: keep just enough to correlate (first 2 +…, `a=1 b="two words"`: values escaped, strings with spaces/quotes JSON-quoted.… (+14 more)
 
-### Community 7 - "dashboard.py"
-Cohesion: 0.25
-Nodes (13): activity(), agents(), bucky_status(), campaigns(), conversation(), conversations(), knowledge(), get (+5 more)
+### Community 7 - "data.py"
+Cohesion: 0.15
+Nodes (18): Aggregates only. Rebuilt per question (summaries are cached 60 s in…, snapshot(), activity(), chats(), conversation(), conversations(), _day(), _handoff() (+10 more)
 
 ### Community 8 - "Connecting the Okghumo Vendor Assistant to the Agent Console dashboard"
 Cohesion: 0.14
@@ -123,16 +123,16 @@ Nodes (6): Contents, Graphify — codebase knowledge graph, Notes, Query the gra
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `run()` connect `golden_tests.py` to `test_dashboard.py`, `users.py`?**
-  _High betweenness centrality (0.047) - this node is a cross-community bridge._
-- **Why does `call()` connect `bucky_routes.py` to `golden_tests.py`, `data.py`, `users.py`?**
-  _High betweenness centrality (0.025) - this node is a cross-community bridge._
-- **Why does `event()` connect `users.py` to `golden_tests.py`, `data.py`, `bucky_routes.py`, `logs.py`?**
-  _High betweenness centrality (0.022) - this node is a cross-community bridge._
+  _High betweenness centrality (0.046) - this node is a cross-community bridge._
+- **Why does `event()` connect `users.py` to `golden_tests.py`, `bucky_routes.py`, `dashboard.py`, `logs.py`, `data.py`?**
+  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+- **Why does `call()` connect `bucky_routes.py` to `golden_tests.py`, `users.py`?**
+  _High betweenness centrality (0.024) - this node is a cross-community bridge._
 - **What connects `name`, `private`, `type` to the rest of the system?**
   _52 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `esc` be split into smaller, more focused modules?**
   _Cohesion score 0.13325540619520748 - nodes in this community are weakly interconnected._
 - **Should `test_dashboard.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.08865248226950355 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08295625942684766 - nodes in this community are weakly interconnected._
 - **Should `golden_tests.py` be split into smaller, more focused modules?**
   _Cohesion score 0.11282051282051282 - nodes in this community are weakly interconnected._

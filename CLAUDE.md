@@ -63,11 +63,15 @@ cp .env.example .env            # fill in secrets; .env is gitignored
 - `app/users.py` / `app/perms.py` — login, sessions, RBAC, people management (see "Roles" above).
 - `app/dashboard.py` / `app/data.py` — Home snapshot, agent list, static agent facts (`AGENTS`).
 - `app/bucky.py` / `app/bucky_routes.py` — Bucky integration (see above).
+- `app/okghumo.py` — Okghumo Vendor Assistant integration: read-only session summaries only so far
+  (`OKGHUMO_API_URL` + `OKGHUMO_DASHBOARD_API_KEY`, same pattern as Bucky's dashboard key) -> Inbox / Results /
+  Activity. No chat API wired up yet (needs `OKGHUMO_CHAT_API_KEY` once Okghumo builds one — see
+  `OKGHUMO_INTEGRATION.md`'s Piece 2); `"okghumo"` stays out of `RUNNABLE` in `app/golden_tests.py` until then.
 - `app/askbot.py` / `app/ask_knowledge.txt` / `app/anthropic_client.py` — Home "Ask" assistant.
 - `app/golden_tests.py` — golden test cases, runs, and the chatbot deploy webhook.
 - `app/logs.py` — `logs.event(log, "name", k=v)`; CR/LF escaped by a custom LogRecord. Never log message text, tokens, tool results. `LOG_LEVEL` env.
 - `app/ratelimit.py` — in-memory sliding-window limiter, used for login lockout and the Ask assistant.
-- Env: `ANTHROPIC_API_KEY`, `ASK_MODEL`, `JWT_SECRET`, `DB_PATH`, `SUPERADMIN_*`, `COOKIE_SECURE`, `CORS_ORIGINS`, `BUCKY_*`, `DEPLOY_WEBHOOK_SECRET` (see `.env.example`).
+- Env: `ANTHROPIC_API_KEY`, `ASK_MODEL`, `JWT_SECRET`, `DB_PATH`, `SUPERADMIN_*`, `COOKIE_SECURE`, `CORS_ORIGINS`, `BUCKY_*`, `OKGHUMO_*`, `DEPLOY_WEBHOOK_SECRET` (see `.env.example`).
 
 ## Secrets
 - `.env` / `.env.*` are gitignored (only `.env.example` is tracked). Never commit, print, or paste

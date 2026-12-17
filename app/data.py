@@ -1,7 +1,9 @@
 """Dashboard data. Real sources only; anything without one is empty/None (never made up).
 
-- Bucky (Bucketlistt WhatsApp bot): Inbox / Results / Activity / agent counts come from its session summaries (app/bucky.py).
-- Okghumo assistant, voice agent, knowledge, campaigns, templates: no source wired yet -> empty.
+- Bucky (Bucketlistt WhatsApp bot) and the Okghumo Vendor Assistant: Inbox / Results / Activity / agent counts come
+  from each one's own session-summaries API (app/bucky.py, app/okghumo.py). Okghumo has no chat API wired up yet
+  (OKGHUMO_INTEGRATION.md's Piece 2), so its golden tests still 501 -- see RUNNABLE in app/golden_tests.py.
+- Voice agent, knowledge, campaigns, templates: no source wired yet -> empty.
 Not tracked anywhere yet (shown as "—"): cost, time to first reply, chat ratings.
 """
 from collections import Counter
@@ -9,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 
-from app import bucky
+from app import bucky, okghumo
 
 READ, BLOCKED = "read-only", "never loaded"
 AGENTS = [
@@ -36,7 +38,7 @@ AGENTS = [
                {"name": "send_otp / verify_otp / carts / create_payment_link / create_booking_order …", "what": "Login, cart and payment tools (9 in total)", "tag": BLOCKED}],
      "voice": "Bucky has no voice or phone integration. The in-house Voice Concierge is the planned way to take calls."},
     {"id": "okghumo", "name": "Okghumo Vendor Assistant", "company": "Okghumo", "kind": "chat", "status": "live",
-     "channels": ["Web", "WhatsApp"], "owner": "Owner", "next": "Connect its conversation log",
+     "channels": ["Web", "WhatsApp"], "owner": "Owner", "next": "Wire up its chat API for golden tests",
      "description": "Read-only analytics assistant for Okghumo vendors: sales, bookings, collections, agent outstandings and scheduled reports. Each vendor sees only their own data.",
      "profile": {"job": "Lets each Okghumo vendor ask about their own business: sales, bookings, collections, agent balances, plus scheduled reminders and reports.",
                  "style": ["Answers from live data only; says so when it can't", "English, Hindi or Gujarati (roman letters)", "Reports as short text or a PDF with charts"],
@@ -53,7 +55,9 @@ AGENTS = [
      "knows": [{"name": "Shared with Bucky (planned)", "what": "Same catalog and policies as Bucky."}], "tools": [],
      "voice": "Planned: speech-to-text and text-to-speech, the same knowledge as Bucky, and a hand-off to a person. Next step: choose a telephony and speech provider."},
 ]
-SCOPES = {"bucky"}  # agents whose conversations come from Bucky
+SOURCES = {"bucky": bucky, "okghumo": okghumo}  # agent id -> its session-summaries client module
+SCOPES = set(SOURCES)  # agents whose conversations come from a live summaries source
+_NAMES = {a["id"]: a["name"] for a in AGENTS}
 
 
 def _day(r):
@@ -67,72 +71,89 @@ def _handoff(r) -> bool:
     return r.get("outcome") == "handed_off" or r.get("handoff_reason") not in (None, "", "none")
 
 
-def _row(r) -> dict:
+def _row(r, aid) -> dict:
     info = r.get("user_info") if isinstance(r.get("user_info"), dict) else {}
     sid = str(r.get("session_id", ""))
-    return {"id": sid, "agent": "Bucky", "agent_id": "bucky", "customer": str(info.get("name") or "Visitor"),
+    return {"id": sid, "agent": _NAMES[aid], "agent_id": aid, "customer": str(info.get("name") or "Visitor"),
             "channel": "WhatsApp" if sid.startswith("wa-") else "Web", "started": r.get("ended_at"),
             "status": "handoff" if _handoff(r) else "open" if r.get("requires_followup") else "resolved",
             "preview": str(r.get("summary", ""))[:160], "outcome": r.get("outcome"), "sentiment": r.get("sentiment")}
 
 
+def _safe(days, aid):
+    try:
+        return SOURCES[aid].summaries(days), None
+    except HTTPException as e:
+        return [], e.detail
+
+
 def conversations(agent=None, status=None):
+    """One agent being down/unconfigured doesn't take out the others' rows -- same "still renders" tolerance as
+    stats() below, just without a note field here (nowhere in this endpoint's shape to put one)."""
     if agent and agent not in SCOPES:
         return []
-    rows = [_row(r) for r in sorted(bucky.summaries(30), key=lambda r: str(r.get("ended_at")), reverse=True)]
+    aids = [agent] if agent else list(SCOPES)
+    rows = [_row(r, aid) for aid in aids for r in _safe(30, aid)[0]]
+    rows.sort(key=lambda r: str(r["started"]), reverse=True)
     return [r for r in rows if not status or r["status"] == status]
 
 
 def conversation(cid):
-    r = next((r for r in bucky.summaries(90) if r.get("session_id") == cid), None)
-    if not r:
+    for aid in SCOPES:
+        r = next((r for r in _safe(90, aid)[0] if r.get("session_id") == cid), None)
+        if r:
+            break
+    else:
         return None
     phone = str(r.get("verified_phone") or "")
-    return _row(r) | {"summary": r.get("summary"), "topics": r.get("topics", []), "questions_asked": r.get("questions_asked", []),
+    return _row(r, aid) | {"summary": r.get("summary"), "topics": r.get("topics", []), "questions_asked": r.get("questions_asked", []),
                       "requires_followup": r.get("requires_followup"), "had_unanswered_question": r.get("had_unanswered_question"),
                       "handoff_reason": r.get("handoff_reason"), "tool_issues": r.get("tool_issues", []),
                       "message_count": r.get("message_count"), "phone": ("*" * max(0, len(phone) - 2) + phone[-2:]) if phone else None}
 
 
-def _safe(days):
-    try:
-        return bucky.summaries(days), None
-    except HTTPException as e:
-        return [], e.detail
-
-
-def stats(days):
-    rows, note = _safe(days)
-    n, ho = len(rows), sum(_handoff(r) for r in rows)
+def stats(days, agent=None):
+    aids = [agent] if agent else list(SCOPES)
+    n = ho = 0
+    notes = []
+    for aid in aids:
+        rows, note = _safe(days, aid)
+        n += len(rows)
+        ho += sum(_handoff(r) for r in rows)
+        if note:
+            notes.append(note)
     return {"agents_live": sum(a["status"] == "live" for a in AGENTS), "agents_total": len(AGENTS), "conversations": n,
-            "handled_pct": round(100 * (n - ho) / n) if n else None, "cost": None, "handoffs": ho, "first_reply_s": None, "note": note}
+            "handled_pct": round(100 * (n - ho) / n) if n else None, "cost": None, "handoffs": ho, "first_reply_s": None,
+            "note": "; ".join(notes) if notes else None}
 
 
 def chats(agent_id, days=None):
-    return len(_safe(days or 90)[0]) if agent_id in SCOPES else 0
+    return len(_safe(days or 90, agent_id)[0]) if agent_id in SCOPES else 0
 
 
-def results(days):
-    rows = bucky.summaries(days)
+def results(days, agent=None):
+    aids = [agent] if agent else list(SCOPES)
+    rows = [(aid, r) for aid in aids for r in _safe(days, aid)[0]]
     today = datetime.now(timezone.utc).date()
-    per_day = Counter(d.date() for d in map(_day, rows) if d)
+    per_day = Counter(d.date() for d in map(_day, (r for _, r in rows)) if d)
     series = [{"date": (today - timedelta(days=i)).isoformat(), "conversations": per_day.get(today - timedelta(days=i), 0)}
               for i in range(min(days, 30) - 1, -1, -1)]
     n = len(rows)
-    qs = Counter(q.strip().lower() for r in rows for q in r.get("questions_asked", []) if isinstance(q, str))
-    return {"series": series, "by_agent": {a["name"]: (n if a["id"] == "bucky" else 0) for a in AGENTS},
-            "by_channel": dict(Counter(_row(r)["channel"] for r in rows)),
-            "outcomes": dict(Counter(r.get("outcome") or "unknown" for r in rows)),
-            "sentiment": dict(Counter(r.get("sentiment") or "unknown" for r in rows)),
-            "handoff_reasons": dict(Counter(r["handoff_reason"] for r in rows if r.get("handoff_reason") not in (None, "", "none"))),
-            "unanswered_pct": round(100 * sum(bool(r.get("had_unanswered_question")) for r in rows) / n) if n else None,
-            "avg_messages": round(sum(r.get("message_count", 0) for r in rows) / n, 1) if n else None,
+    qs = Counter(q.strip().lower() for _, r in rows for q in r.get("questions_asked", []) if isinstance(q, str))
+    by_agent = Counter(_NAMES[aid] for aid, _ in rows)
+    return {"series": series, "by_agent": {a["name"]: by_agent.get(a["name"], 0) for a in AGENTS},
+            "by_channel": dict(Counter(_row(r, aid)["channel"] for aid, r in rows)),
+            "outcomes": dict(Counter(r.get("outcome") or "unknown" for _, r in rows)),
+            "sentiment": dict(Counter(r.get("sentiment") or "unknown" for _, r in rows)),
+            "handoff_reasons": dict(Counter(r["handoff_reason"] for _, r in rows if r.get("handoff_reason") not in (None, "", "none"))),
+            "unanswered_pct": round(100 * sum(bool(r.get("had_unanswered_question")) for _, r in rows) / n) if n else None,
+            "avg_messages": round(sum(r.get("message_count", 0) for _, r in rows) / n, 1) if n else None,
             "csat": None, "top_questions": [{"q": q, "n": c} for q, c in qs.most_common(8)]}
 
 
 def activity():
-    out = [{"at": r.get("ended_at"), "actor": "Bucky", "event": f"Chat ended ({r.get('outcome')}): {str(r.get('summary', ''))[:120]}"}
-           for r in bucky.summaries(30)]
+    out = [{"at": r.get("ended_at"), "actor": _NAMES[aid], "event": f"Chat ended ({r.get('outcome')}): {str(r.get('summary', ''))[:120]}"}
+           for aid in SCOPES for r in _safe(30, aid)[0]]
     return sorted(out, key=lambda e: str(e["at"]), reverse=True)[:100]
 
 
